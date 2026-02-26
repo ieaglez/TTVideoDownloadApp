@@ -28,19 +28,31 @@ setInterval(() => {
   }
 }, 60_000);
 
-// ─── Validate TikTok URL ───────────────────────────────────────────────────────
-function isValidTikTokUrl(url) {
+// ─── Validate supported URLs ────────────────────────────────────────────────────
+const SUPPORTED_HOSTS = [
+  // TikTok
+  'www.tiktok.com', 'tiktok.com', 'vm.tiktok.com', 'm.tiktok.com', 'vt.tiktok.com',
+  // YouTube
+  'www.youtube.com', 'youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com',
+];
+
+function isValidUrl(url) {
   try {
     const parsed = new URL(url);
-    return (
-      parsed.hostname === 'www.tiktok.com' ||
-      parsed.hostname === 'tiktok.com' ||
-      parsed.hostname === 'vm.tiktok.com' ||
-      parsed.hostname === 'm.tiktok.com' ||
-      parsed.hostname === 'vt.tiktok.com'
-    );
+    return SUPPORTED_HOSTS.includes(parsed.hostname);
   } catch {
     return false;
+  }
+}
+
+function getSourceLabel(url) {
+  try {
+    const host = new URL(url).hostname;
+    if (host.includes('tiktok')) return 'TikTok';
+    if (host.includes('youtu')) return 'YouTube';
+    return 'Video';
+  } catch {
+    return 'Video';
   }
 }
 
@@ -49,8 +61,8 @@ function isValidTikTokUrl(url) {
 app.post('/api/download', (req, res) => {
   const { url } = req.body;
 
-  if (!url || !isValidTikTokUrl(url)) {
-    return res.status(400).json({ error: 'Please provide a valid TikTok URL.' });
+  if (!url || !isValidUrl(url)) {
+    return res.status(400).json({ error: 'Please provide a valid TikTok or YouTube URL.' });
   }
 
   const jobId = crypto.randomUUID();
@@ -91,7 +103,7 @@ app.post('/api/download', (req, res) => {
       const extractMatch = line.match(/\[(\w+)\]\s+(.+)/);
       if (extractMatch) {
         const [, tag, msg] = extractMatch;
-        if (tag === 'TikTok') {
+        if (tag === 'TikTok' || tag === 'youtube' || tag === 'Youtube') {
           job.status = 'resolving';
           job.message = msg.substring(0, 80);
           job.updatedAt = Date.now();
